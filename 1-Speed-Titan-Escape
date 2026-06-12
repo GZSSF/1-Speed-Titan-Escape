@@ -1,0 +1,297 @@
+-- =============================================================================
+-- CONFIGURACIÓN DEL SCRIPT - EDITA SOLO ESTA SECCIÓN
+-- =============================================================================
+local CONFIG = {
+    -- <<<<< Nombre del juego que se muestra en el menú
+    NOMBRE_JUEGO = "1 Speed Titan Escape",
+
+    -- <<<<< Tiempo en segundos para el bucle del AutoFarm
+    TIEMPO_FARMEO = 1,
+
+    -- <<<<< Función para obtener la ruta del objetivo
+    OBTENER_RUTA = function()
+        return workspace.Wins:GetChildren()[19].Baseplate
+    end,
+}
+
+-- =============================================================================
+-- SISTEMA ANTI-AFK
+-- =============================================================================
+pcall(function()
+    local coreGui = game:GetService("CoreGui")
+    if coreGui:FindFirstChild("RobloxGui") then
+        local networkPause = coreGui.RobloxGui:FindFirstChild("CoreScripts/NetworkPause")
+        if networkPause then
+            networkPause:Destroy()
+        end
+    end
+end)
+
+local VirtualUser = game:GetService("VirtualUser")
+game:GetService("Players").LocalPlayer.Idled:Connect(function()
+    VirtualUser:CaptureController()
+    VirtualUser:ClickButton2(Vector2.new(0, 0))
+end)
+
+-- =============================================================================
+-- SERVICIOS Y VARIABLES
+-- =============================================================================
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local farmActivo = false
+local farmConnection = nil
+local minimizado = false
+
+-- Limpiar menú anterior si existe
+if PlayerGui:FindFirstChild("ThiAezMenuGui") then
+    PlayerGui.ThiAezMenuGui:Destroy()
+end
+
+-- =============================================================================
+-- CREACIÓN DE LA INTERFAZ
+-- =============================================================================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "ThiAezMenuGui"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = PlayerGui
+
+-- Marco Principal
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 340, 0, 260)
+MainFrame.Position = UDim2.new(0.5, -170, 0.4, -130)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+MainFrame.BackgroundTransparency = 0.1
+MainFrame.BorderSizePixel = 0
+MainFrame.ClipsDescendants = true
+MainFrame.Parent = ScreenGui
+
+-- Esquinas redondeadas
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 10)
+UICorner.Parent = MainFrame
+
+-- Borde
+local UIStroke = Instance.new("UIStroke")
+UIStroke.Color = Color3.fromRGB(60, 60, 75)
+UIStroke.Thickness = 1.5
+UIStroke.Transparency = 0.2
+UIStroke.Parent = MainFrame
+
+-- Barra de Título
+local TitleBar = Instance.new("Frame")
+TitleBar.Name = "TitleBar"
+TitleBar.Size = UDim2.new(1, 0, 0, 50)
+TitleBar.BackgroundTransparency = 1
+TitleBar.Parent = MainFrame
+
+-- Título
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Name = "TitleLabel"
+TitleLabel.Size = UDim2.new(1, -50, 0, 22)
+TitleLabel.Position = UDim2.new(0, 15, 0, 6)
+TitleLabel.Text = "ThiAez Menu"
+TitleLabel.Font = Enum.Font.GothamBold
+TitleLabel.TextSize = 17
+TitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Parent = TitleBar
+
+-- Nombre del juego
+local GameLabel = Instance.new("TextLabel")
+GameLabel.Name = "GameLabel"
+GameLabel.Size = UDim2.new(1, -50, 0, 16)
+GameLabel.Position = UDim2.new(0, 15, 0, 26)
+GameLabel.Text = "Game: " .. CONFIG.NOMBRE_JUEGO
+GameLabel.Font = Enum.Font.GothamMedium
+GameLabel.TextSize = 11
+GameLabel.TextColor3 = Color3.fromRGB(150, 150, 170)
+GameLabel.TextXAlignment = Enum.TextXAlignment.Left
+GameLabel.BackgroundTransparency = 1
+GameLabel.Parent = TitleBar
+
+-- Botón Minimizar
+local MinimizeBtn = Instance.new("TextButton")
+MinimizeBtn.Name = "MinimizeBtn"
+MinimizeBtn.Size = UDim2.new(0, 30, 0, 30)
+MinimizeBtn.Position = UDim2.new(1, -38, 0, 10)
+MinimizeBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+MinimizeBtn.BackgroundTransparency = 0.3
+MinimizeBtn.Text = "_"
+MinimizeBtn.Font = Enum.Font.GothamBold
+MinimizeBtn.TextSize = 16
+MinimizeBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+MinimizeBtn.AutoButtonColor = false
+MinimizeBtn.Parent = TitleBar
+
+local MinCorner = Instance.new("UICorner")
+MinCorner.CornerRadius = UDim.new(0, 6)
+MinCorner.Parent = MinimizeBtn
+
+-- Línea Divisoria
+local Divider = Instance.new("Frame")
+Divider.Size = UDim2.new(1, -20, 0, 1)
+Divider.Position = UDim2.new(0, 10, 0, 50)
+Divider.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+Divider.BackgroundTransparency = 0.4
+Divider.BorderSizePixel = 0
+Divider.Parent = MainFrame
+
+-- Contenedor de Contenido
+local ContentFrame = Instance.new("Frame")
+ContentFrame.Name = "ContentFrame"
+ContentFrame.Size = UDim2.new(1, 0, 1, -50)
+ContentFrame.Position = UDim2.new(0, 0, 0, 50)
+ContentFrame.BackgroundTransparency = 1
+ContentFrame.Parent = MainFrame
+
+-- Botón AutoWin
+local AutoWinBtn = Instance.new("TextButton")
+AutoWinBtn.Name = "AutoWinBtn"
+AutoWinBtn.Size = UDim2.new(1, -40, 0, 45)
+AutoWinBtn.Position = UDim2.new(0, 20, 0, 20)
+AutoWinBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+AutoWinBtn.BackgroundTransparency = 0.2
+AutoWinBtn.Text = "AutoWin: OFF"
+AutoWinBtn.Font = Enum.Font.GothamBold
+AutoWinBtn.TextSize = 14
+AutoWinBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
+AutoWinBtn.AutoButtonColor = false
+AutoWinBtn.Parent = ContentFrame
+
+local BtnCorner = Instance.new("UICorner")
+BtnCorner.CornerRadius = UDim.new(0, 8)
+BtnCorner.Parent = AutoWinBtn
+
+local BtnStroke = Instance.new("UIStroke")
+BtnStroke.Color = Color3.fromRGB(70, 70, 85)
+BtnStroke.Thickness = 1
+BtnStroke.Parent = AutoWinBtn
+
+-- Etiqueta de Advertencia
+local WarningLabel = Instance.new("TextLabel")
+WarningLabel.Name = "WarningLabel"
+WarningLabel.Size = UDim2.new(1, -40, 0, 40)
+WarningLabel.Position = UDim2.new(0, 20, 0, 75)
+WarningLabel.BackgroundTransparency = 1
+WarningLabel.Text = "Farm Walk\n(In case it doesn't farm wins)"
+WarningLabel.Font = Enum.Font.GothamMedium
+WarningLabel.TextSize = 12
+WarningLabel.TextColor3 = Color3.fromRGB(255, 70, 70)
+WarningLabel.TextWrapped = true
+WarningLabel.Visible = false
+WarningLabel.Parent = ContentFrame
+
+-- =============================================================================
+-- ARRASTRE FLUIDO
+-- =============================================================================
+local dragging, dragInput, dragStart, startPos
+
+local function update(input)
+    local delta = input.Position - dragStart
+    MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+
+TitleBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+TitleBar.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        update(input)
+    end
+end)
+
+-- =============================================================================
+-- MINIMIZAR / MAXIMIZAR
+-- =============================================================================
+MinimizeBtn.MouseButton1Click:Connect(function()
+    minimizado = not minimizado
+    if minimizado then
+        ContentFrame.Visible = false
+        MainFrame:TweenSize(UDim2.new(0, 340, 0, 50), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, 0.2, true)
+        MinimizeBtn.Text = "+"
+    else
+        MainFrame:TweenSize(UDim2.new(0, 340, 0, 260), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, 0.2, true, function()
+            ContentFrame.Visible = true
+        end)
+        MinimizeBtn.Text = "_"
+    end
+end)
+
+-- =============================================================================
+-- LÓGICA DEL AUTOFARM
+-- =============================================================================
+local function comenzarFarm()
+    farmConnection = task.spawn(function()
+        while farmActivo do
+            local character = LocalPlayer.Character
+            local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+            local exito, parteDestino = pcall(CONFIG.OBTENER_RUTA)
+
+            if exito and parteDestino and rootPart then
+                rootPart.CFrame = parteDestino.CFrame
+            end
+
+            if humanoid then
+                humanoid:Move(Vector3.new(0, 0, -1), true)
+            end
+
+            task.wait(CONFIG.TIEMPO_FARMEO)
+        end
+    end)
+end
+
+local function detenerFarm()
+    farmActivo = false
+    if farmConnection then
+        task.cancel(farmConnection)
+        farmConnection = nil
+    end
+    local character = LocalPlayer.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        humanoid:Move(Vector3.new(0, 0, 0), false)
+    end
+end
+
+-- Evento del botón AutoWin
+AutoWinBtn.MouseButton1Click:Connect(function()
+    farmActivo = not farmActivo
+    if farmActivo then
+        AutoWinBtn.Text = "AutoWin: ON"
+        AutoWinBtn.BackgroundColor3 = Color3.fromRGB(35, 100, 50)
+        WarningLabel.Visible = true
+        comenzarFarm()
+    else
+        AutoWinBtn.Text = "AutoWin: OFF"
+        AutoWinBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+        WarningLabel.Visible = false
+        detenerFarm()
+    end
+end)
